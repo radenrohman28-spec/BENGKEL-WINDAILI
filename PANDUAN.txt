@@ -1,0 +1,87 @@
+KAS PRODUKSI — VERSI SUPABASE / GITHUB PAGES
+
+STATUS
+Berkas aplikasi sudah dibuat dengan Project URL dan publishable key yang diberikan.
+Belum diunggah ke akun GitHub Anda. Login, izin RLS, dan penyimpanan pada proyek
+Supabase asli perlu diuji setelah aplikasi diterbitkan.
+Pratinjau ChatNow mungkin memblokir koneksi Supabase. Gunakan GitHub Pages.
+
+1. UNGGAH KE GITHUB
+- Unduh dan ekstrak ZIP aplikasi ini.
+- Buka repository GitHub yang akan dipakai.
+- Pilih Add file > Upload files (repo kosong: pilih uploading an existing file).
+- Unggah ISI folder aplikasi: index.html, folder assets, dan panduan ini.
+- Pastikan index.html langsung ada di halaman utama repository, bukan terbungkus
+  lagi di dalam folder kas-produksi. Jangan hanya mengunggah ZIP.
+- Klik Commit changes. Tidak perlu menjalankan npm atau memasang Next.js.
+
+2. AKTIFKAN GITHUB PAGES
+- Repository > Settings > Pages.
+- Source: Deploy from a branch.
+- Branch: main (atau branch tempat berkas diunggah).
+- Folder: / (root).
+- Klik Save, tunggu proses penerbitan selesai.
+- Buka alamat yang ditampilkan GitHub pada halaman Pages.
+- Pada akun gratis, umumnya gunakan repository public untuk GitHub Pages.
+  Kode aplikasi boleh publik; jangan pernah unggah kata sandi, secret key,
+  service_role, cadangan JSON, CSV transaksi, atau bukti transaksi ke repository.
+
+3. BUAT AKUN APLIKASI (CARA CEPAT, MELALUI DASHBOARD PEMILIK)
+- Buka proyek Supabase > Authentication > Users.
+- Pilih Add user > Create new user jika tersedia.
+- Isi email Anda dan kata sandi aplikasi yang baru.
+- Jika tersedia, aktifkan Auto Confirm User untuk akun yang Anda buat sendiri.
+- Buat pengguna, lalu login dari aplikasi GitHub Pages menggunakan akun tersebut.
+- Kata sandi aplikasi bukan kata sandi database. Jangan membagikannya di chat.
+- Akun GitHub atau Supabase Dashboard TIDAK otomatis menjadi akun aplikasi.
+
+4. JIKA MEMAKAI DAFTAR AKUN ATAU LUPA KATA SANDI DI APLIKASI
+- Buka Supabase > Authentication > URL Configuration.
+- Isi Site URL dengan alamat GitHub Pages yang benar, sesuai yang ditampilkan GitHub.
+- Tambahkan alamat yang sama ke Redirect URLs. Gunakan alamat lengkap termasuk
+  nama repository dan akhiran garis miring jika itu alamat aplikasinya.
+- Simpan, kemudian gunakan Daftar akun di aplikasi dan konfirmasi email bila diminta.
+- Pengiriman email tunduk pada pembatasan email proyek. Jika tidak terkirim,
+  periksa log Authentication dan konfigurasi email; tidak perlu mematikan RLS.
+- Jangan ubah template email ke callback server Next.js: aplikasi ini situs statis.
+
+5. PERSYARATAN DATABASE
+Tabel public.kas_produksi_data harus sudah dibuat dengan SQL yang diberikan di chat:
+user_id uuid primary key, data jsonb, revision bigint, updated_at timestamptz.
+RLS harus aktif dengan kebijakan akses user_id = auth.uid() untuk authenticated.
+authenticated perlu SELECT, INSERT, UPDATE; anon tidak diberi akses tabel.
+Jangan menonaktifkan RLS atau memasukkan secret key untuk melewati kesalahan akses.
+
+6. UJI SEBELUM MEMAKAI DATA PENTING
+- Masuk, tambahkan satu karyawan uji, dan catat satu setoran uji.
+- Tunggu notifikasi berhasil. Muat ulang: catatan harus tetap ada.
+- Buka alamat GitHub Pages yang sama dari HP lain, lalu login dengan AKUN APLIKASI
+  YANG SAMA. Tekan Sinkronkan: data harus sama.
+- Login dengan akun aplikasi berbeda seharusnya menampilkan data terpisah.
+- Jika ada error, simpan tangkapan layarnya dengan token dan kata sandi ditutup.
+- Setelah pengujian, hapus transaksi uji melalui Riwayat.
+
+CARA KERJA
+- Data akun baru dimulai kosong, bukan data contoh.
+- Transaksi baru dinyatakan tersimpan setelah server mengonfirmasi.
+- Internet wajib untuk menyimpan. Tidak ada antrean tulis offline.
+- Aplikasi memeriksa revisi setiap 15 detik saat halaman aktif, dan saat kembali
+  ke halaman. Tombol Sinkronkan tersedia untuk mengambil data terbaru.
+- Bila dua perangkat menyimpan bersamaan, revisi lama ditolak, bukan menimpa
+  perubahan perangkat lain. Periksa data terbaru lalu ulangi tindakan.
+- Bila status simpan tidak pasti akibat koneksi terputus, sinkronkan dan periksa
+  Riwayat sebelum mengulang agar tidak mencatat dua kali.
+- Data per akun. Ini belum sistem tim dengan akun berbeda dan satu kas bersama.
+- Foto bukti tersimpan bersama data akun. Maksimal foto 1,5 MB; data akun 20 MB,
+  hingga 1.000 karyawan dan 5.000 transaksi. Gunakan foto kecil agar sinkronisasi cepat.
+- Saldo kas = setoran - deposit - pembayaran WINDAY.
+- Pengeluaran karyawan hanya mengurangi saldo dana karyawan, tidak mengurangi kas lagi.
+- Deposit boleh membuat kas minus. Pengeluaran biasa tidak boleh melebihi saldo karyawan.
+- Tagihan WINDAY tidak mengubah kas; pembayarannya mengurangi kas dan sisa tagihan.
+- Ekspor cadangan JSON berkala. Simpan cadangan secara privat; jangan unggah ke GitHub.
+- Hapus semua data dan impor cadangan mengganti data akun di SERVER, sehingga berlaku
+  juga di perangkat lain yang memakai akun tersebut. Kedua tindakan meminta konfirmasi.
+
+RUJUKAN AUTH RESMI
+https://supabase.com/docs/guides/auth/managing-user-data
+https://supabase.com/docs/guides/local-development/customizing-email-templates
