@@ -23,9 +23,12 @@
   const root = document.getElementById("root");
   if (!root) return;
   const amount = (value) => Number(String(value || "").replace(/[^\d]/g, "")) || 0;
-  const label = (text) => Array.from(root.querySelectorAll("span"))
+  const label = (text) => Array.from(root.querySelectorAll("span, dt"))
     .find((node) => node.textContent.trim() === text);
-  const valueFor = (text) => label(text)?.parentElement?.querySelector("strong");
+  const valueFor = (text) => {
+    const parent = label(text)?.parentElement;
+    return parent?.querySelector("strong, dd");
+  };
   const decorate = () => {
     root.querySelectorAll("div.flex.items-start.gap-3.border-b.border-line.py-4")
       .forEach((row) => {
@@ -39,11 +42,15 @@
     const bill = valueFor("Total tagihan");
     const paid = valueFor("Total pembayaran");
     const credit = valueFor("Kredit lebih bayar");
+    const sidebarOwed = valueFor("Sisa tagihan WINDAY");
+    const sidebarCredit = valueFor("Kredit WINDAY");
     const billAmount = amount(bill?.textContent);
     const paidAmount = amount(paid?.textContent);
     const creditAmount = amount(credit?.textContent);
     if (bill) bill.classList.toggle("wn-ledger-charge", billAmount > 0);
     if (credit) credit.classList.toggle("wn-ledger-credit", creditAmount > 0);
+    if (sidebarOwed) sidebarOwed.classList.toggle("wn-ledger-charge", amount(sidebarOwed.textContent) > 0);
+    if (sidebarCredit) sidebarCredit.classList.toggle("wn-ledger-credit", amount(sidebarCredit.textContent) > 0);
     const card = Array.from(root.querySelectorAll("section"))
       .find((section) => Array.from(section.querySelectorAll("h2"))
         .some((heading) => heading.textContent.trim() === "Saldo WINDAY"));
