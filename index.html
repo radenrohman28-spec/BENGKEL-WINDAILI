@@ -22,7 +22,7 @@
 (() => {
   const root = document.getElementById("root");
   if (!root) return;
-  const amount = (value) => Number(String(value || "").replace(/[^\d]/g, "")) || 0;
+  const amount = (value) => Number(String(value || "").split("").filter((ch) => ch >= "0" && ch <= "9").join("")) || 0;
   const label = (text) => Array.from(root.querySelectorAll("span, dt"))
     .find((node) => node.textContent.trim() === text);
   const valueFor = (text) => {
