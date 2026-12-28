@@ -1,0 +1,22 @@
+name: Vendor Supabase browser SDK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and commit local SDK bundle
+        run: |
+          package_file="$(npm pack @supabase/supabase-js@2.49.1 --silent)"
+          mkdir -p assets
+          tar -xOf "$package_file" package/dist/umd/supabase.js | gzip -9 -n > assets/supabase.js.gz
+          rm -f "$package_file"
+          if git diff --quiet -- assets/supabase.js.gz; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/supabase.js.gz
+          git commit -m "Add local Supabase browser SDK"
+          git push
