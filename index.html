@@ -9,6 +9,59 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script type="module" crossorigin src="./assets/index-BlcJVa51.js"></script>
 <link rel="stylesheet" crossorigin href="./assets/index-Dg54415R.css">
+<style>
+#root .wn-ledger-charge { color: #b91c1c !important; }
+#root .wn-ledger-credit { color: #15803d !important; }
+#root .wn-ledger-charge::before { content: "− "; }
+#root .wn-ledger-credit::before { content: "+ "; }
+</style>
 </head>
-<body><div id="root"></div></body>
+<body>
+<div id="root"></div>
+<script>
+(() => {
+  const root = document.getElementById("root");
+  if (!root) return;
+  const amount = (value) => Number(String(value || "").replace(/[^\d]/g, "")) || 0;
+  const label = (text) => Array.from(root.querySelectorAll("span"))
+    .find((node) => node.textContent.trim() === text);
+  const valueFor = (text) => label(text)?.parentElement?.querySelector("strong");
+  const decorate = () => {
+    root.querySelectorAll("div.flex.items-start.gap-3.border-b.border-line.py-4")
+      .forEach((row) => {
+        const icon = row.firstElementChild;
+        const value = row.children[1]?.firstElementChild?.lastElementChild;
+        if (!icon || !value) return;
+        if (icon.classList.contains("bg-amber-50") && icon.classList.contains("text-amber-700")) {
+          value.classList.add("wn-ledger-charge");
+        }
+      });
+    const bill = valueFor("Total tagihan");
+    const paid = valueFor("Total pembayaran");
+    const credit = valueFor("Kredit lebih bayar");
+    const billAmount = amount(bill?.textContent);
+    const paidAmount = amount(paid?.textContent);
+    const creditAmount = amount(credit?.textContent);
+    if (bill) bill.classList.toggle("wn-ledger-charge", billAmount > 0);
+    if (credit) credit.classList.toggle("wn-ledger-credit", creditAmount > 0);
+    const card = Array.from(root.querySelectorAll("section"))
+      .find((section) => Array.from(section.querySelectorAll("h2"))
+        .some((heading) => heading.textContent.trim() === "Saldo WINDAY"));
+    const balance = card?.querySelector("p.mt-5.font-display.text-3xl");
+    if (balance) {
+      balance.classList.toggle("wn-ledger-credit", creditAmount > 0);
+      balance.classList.toggle("wn-ledger-charge", creditAmount === 0 && billAmount > paidAmount && billAmount > 0);
+    }
+  };
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; decorate(); });
+  };
+  new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
+  schedule();
+})();
+</script>
+</body>
 </html>
