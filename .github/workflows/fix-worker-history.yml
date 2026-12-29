@@ -1,0 +1,38 @@
+name: Fix worker history blank page
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove undefined icon from worker history view
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          js_path = Path("assets/index-BlcJVa51.js")
+          html_path = Path("index.html")
+          source = js_path.read_text()
+          broken = "(0,L.jsx)(ArrowLeft,{size:16})"
+          if source.count(broken) != 1:
+              raise SystemExit(f"Expected exactly one broken icon reference, found {source.count(broken)}")
+          patched = source.replace(broken, "null", 1)
+          if "(0,L.jsx)(ArrowLeft,{size:16})" in patched:
+              raise SystemExit("Broken icon reference remains")
+          output = Path("assets/index-worker-history-fix.js")
+          output.write_text(patched)
+          html = html_path.read_text()
+          old_ref = "./assets/index-BlcJVa51.js"
+          if html.count(old_ref) != 1:
+              raise SystemExit(f"Expected exactly one app bundle reference, found {html.count(old_ref)}")
+          html_path.write_text(html.replace(old_ref, "./assets/index-worker-history-fix.js", 1))
+          print(f"Patched worker history bundle: {len(patched)} characters")
+          PY
+          node --check assets/index-worker-history-fix.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/index-worker-history-fix.js
+          git commit -m "Fix blank employee history page"
+          git push
