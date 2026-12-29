@@ -1,0 +1,57 @@
+name: Apply audited employee transaction correction
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch transaction history and preserve the audit trail
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+          html_path = Path("index.html")
+          html = html_path.read_text()
+          tags = re.findall(r"<script\\b[^>]*>", html, re.I)
+          module_tags = [tag for tag in tags if re.search(r"\\btype=[\"']module[\"']", tag, re.I)]
+          if len(module_tags) != 1:
+              raise SystemExit(f"Expected one module app script, found {len(module_tags)}")
+          match = re.search(r"\\bsrc=[\"']([^\"']+\\.js)[\"']", module_tags[0], re.I)
+          if not match or not match.group(1).startswith("./assets/"):
+              raise SystemExit("Could not identify the active app bundle in index.html")
+          source = Path(match.group(1)[2:])
+          output = Path("assets/index-audit-corrections.js")
+          subprocess.run([sys.executable, ".github/scripts/patch-audit-corrections.py", str(source), str(output)], check=True)
+          subprocess.run(["node", "--check", str(output)], check=True)
+          replacement = "./assets/index-audit-corrections.js"
+          updated = html.replace(match.group(1), replacement, 1)
+          if updated == html:
+              raise SystemExit("index.html bundle path was not updated")
+          html_path.write_text(updated)
+          checks = [
+              ("mandatory cancellation reason", "voidReason:reason"),
+              ("linked correction record", "correctsTransactionId:original.id"),
+              ("canceled rows excluded from balances", "e.type===t&&!e.voided"),
+              ("employee balance excludes canceled rows", "e.employeeId===t.id&&!e.voided"),
+              ("canceled history remains visible", "DIBATALKAN: "),
+              ("canceled transaction not physically removed", "c.transactions.filter(e=>e.id!==h.transaction.id)"),
+          ]
+          built = output.read_text()
+          for label, token in checks:
+              if label == "canceled transaction not physically removed":
+                  if token in built:
+                      raise SystemExit("Permanent deletion code remains")
+              elif token not in built:
+                  raise SystemExit(f"Missing verification: {label}")
+          print(f"Verified audited correction bundle: {output}")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/index-audit-corrections.js
+          git commit -m "Add auditable employee transaction corrections"
+          git push
