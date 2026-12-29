@@ -12,42 +12,45 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           import subprocess
           import sys
+
           html_path = Path("index.html")
           html = html_path.read_text()
-          tags = re.findall(r"<script\\b[^>]*>", html, re.I)
-          module_tags = [tag for tag in tags if re.search(r"\\btype=[\"']module[\"']", tag, re.I)]
-          if len(module_tags) != 1:
-              raise SystemExit(f"Expected one module app script, found {len(module_tags)}")
-          match = re.search(r"\\bsrc=[\"']([^\"']+\\.js)[\"']", module_tags[0], re.I)
-          if not match or not match.group(1).startswith("./assets/"):
-              raise SystemExit("Could not identify the active app bundle in index.html")
-          source = Path(match.group(1)[2:])
-          output = Path("assets/index-audit-corrections.js")
-          subprocess.run([sys.executable, ".github/scripts/patch-audit-corrections.py", str(source), str(output)], check=True)
-          subprocess.run(["node", "--check", str(output)], check=True)
-          replacement = "./assets/index-audit-corrections.js"
-          updated = html.replace(match.group(1), replacement, 1)
-          if updated == html:
-              raise SystemExit("index.html bundle path was not updated")
-          html_path.write_text(updated)
-          checks = [
-              ("mandatory cancellation reason", "voidReason:reason"),
-              ("linked correction record", "correctsTransactionId:original.id"),
-              ("canceled rows excluded from balances", "e.type===t&&!e.voided"),
-              ("employee balance excludes canceled rows", "e.employeeId===t.id&&!e.voided"),
-              ("canceled history remains visible", "DIBATALKAN: "),
-              ("canceled transaction not physically removed", "c.transactions.filter(e=>e.id!==h.transaction.id)"),
+          app_paths = [
+              part.split('"', 1)[0]
+              for part in html.split('src="')[1:]
+              if part.split('"', 1)[0].startswith("./assets/")
+              and part.split('"', 1)[0].endswith(".js")
           ]
+          if len(app_paths) != 1:
+              raise SystemExit(f"Expected one app JS bundle path; found {len(app_paths)}")
+          source = Path(app_paths[0][2:])
+          output = Path("assets/index-audit-corrections.js")
+          subprocess.run(
+              [sys.executable, ".github/scripts/patch-audit-corrections.py", str(source), str(output)],
+              check=True,
+          )
+          subprocess.run(["node", "--check", str(output)], check=True)
+          updated_html = html.replace(app_paths[0], "./assets/index-audit-corrections.js", 1)
+          if updated_html == html:
+              raise SystemExit("index.html bundle path was not updated")
+          html_path.write_text(updated_html)
+
           built = output.read_text()
-          for label, token in checks:
-              if label == "canceled transaction not physically removed":
-                  if token in built:
-                      raise SystemExit("Permanent deletion code remains")
-              elif token not in built:
-                  raise SystemExit(f"Missing verification: {label}")
+          required = [
+              "voidReason:reason",
+              "correctsTransactionId:original.id",
+              "e.type===t&&!e.voided",
+              "e.employeeId===t.id&&!e.voided",
+              "DIBATALKAN: ",
+              "Alasan pembatalan / koreksi",
+          ]
+          for token in required:
+              if token not in built:
+                  raise SystemExit(f"Missing verification: {token}")
+          if "c.transactions.filter(e=>e.id!==h.transaction.id)" in built:
+              raise SystemExit("Permanent transaction deletion code remains")
           print(f"Verified audited correction bundle: {output}")
           PY
           git config user.name "github-actions[bot]"
